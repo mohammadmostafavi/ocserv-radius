@@ -1,0 +1,26 @@
+services:
+  ocserv:
+    build: .
+    container_name: ocserv
+    restart: unless-stopped
+    ports:
+      - "443:443/tcp"
+      - "443:443/udp"
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    sysctls:
+      - net.ipv4.ip_forward=1
+    environment:
+      RADIUS_SERVER: ${RADIUS_SERVER:?set RADIUS_SERVER in .env}
+      RADIUS_SECRET: ${RADIUS_SECRET:?set RADIUS_SECRET in .env}
+      RADIUS_AUTH_PORT: ${RADIUS_AUTH_PORT:-1812}
+      RADIUS_ACCT_PORT: ${RADIUS_ACCT_PORT:-1813}
+      RADIUS_NAS_IDENTIFIER: ${RADIUS_NAS_IDENTIFIER:-ocserv}
+      RADIUS_TIMEOUT: ${RADIUS_TIMEOUT:-10}
+      RADIUS_RETRIES: ${RADIUS_RETRIES:-3}
+      RADIUS_REQUIRE_MESSAGE_AUTHENTICATOR: ${RADIUS_REQUIRE_MESSAGE_AUTHENTICATOR:-yes}
+      VPN_DOMAIN: ${VPN_DOMAIN:-vpn.example.com}
+    volumes:
+      - ./certs:/etc/ocserv/certs
