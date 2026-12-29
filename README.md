@@ -14,6 +14,7 @@ All RADIUS connection settings come from environment variables.
 
 - [Files](#files)
 - [Requirements](#requirements)
+- [One-line install](#one-line-install)
 - [Quick start](#quick-start)
 - [Environment variables](#environment-variables)
 - [TLS certificate](#tls-certificate)
@@ -36,6 +37,7 @@ All RADIUS connection settings come from environment variables.
 | `ocserv.conf` | ocserv configuration (RADIUS auth + accounting, VPN network, DNS, TLS) |
 | `docker-compose.yml` | Service definition: ports, capabilities, environment, certificate volume |
 | `.env.example` | Template for your `.env` file |
+| `install.sh` | One-line installer: checks Docker, asks for the settings, writes `.env`, starts the service |
 
 ### Why Fedora and not Debian?
 
@@ -48,7 +50,56 @@ Most RADIUS servers now reject requests that lack a `Message-Authenticator` attr
 - A reachable RADIUS server (FreeRADIUS, Microsoft NPS, IBSng, or any RFC 2865 server)
 - Port 443 TCP and UDP open on the host firewall
 
+## One-line install
+
+On a Linux server with Docker installed:
+
+```sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/mohammadmostafavi/ocserv-radius/main/install.sh)" @ install
+```
+
+The installer:
+
+1. Checks that Docker and the Compose plugin are installed and running. If Docker is missing, it prints how to install it and stops.
+2. Downloads this repository to `/opt/ocserv-radius`.
+3. Asks for the RADIUS server, shared secret, ports, NAS-Identifier, VPN domain and VPN port.
+4. Writes `/opt/ocserv-radius/.env`, readable only by root.
+5. Builds the image, starts the service and prints the server address and certificate pin.
+
+Example session:
+
+```
+RADIUS server address: 10.0.0.10
+RADIUS shared secret:
+RADIUS authentication port [1812]:
+RADIUS accounting port [1813]:
+NAS-Identifier [ocserv]:
+VPN domain or public IP [vpn.example.com]: vpn.example.com
+VPN port (TCP and UDP) [443]:
+Saved /opt/ocserv-radius/.env
+...
+ocserv is running.
+
+  Server address : vpn.example.com
+  Certificate pin: pin-sha256:FppWNRV1czIYRRWT6VZA+HyraMdHKUXxGu//cwDDj50=
+  Install dir    : /opt/ocserv-radius
+```
+
+Values can't contain spaces, quotes or backslashes, because of how radcli and `.env` read them.
+
+**Update:** run the same command again. Your current answers are the defaults, so press Enter to keep each one. Local edits to project files such as `ocserv.conf` are overwritten by the download, but `.env` and `certs/` are kept.
+
+**Uninstall** (removes the container, the image and `/opt/ocserv-radius`, including `.env` and certificates):
+
+```sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/mohammadmostafavi/ocserv-radius/main/install.sh)" @ uninstall
+```
+
+To install somewhere else, set `INSTALL_DIR`, for example `sudo INSTALL_DIR=/srv/ocserv bash -c "$(curl ...)" @ install`. Use the same `INSTALL_DIR` for uninstall.
+
 ## Quick start
+
+Manual setup, without the installer:
 
 ```sh
 git clone <this-repo> ocserv && cd ocserv
@@ -95,6 +146,7 @@ Then connect a client (see [Connecting clients](#connecting-clients)).
 | `RADIUS_RETRIES` | no | `3` | Retries before giving up |
 | `RADIUS_REQUIRE_MESSAGE_AUTHENTICATOR` | no | `yes` | Set to `no` only for old RADIUS servers that omit `Message-Authenticator` in replies |
 | `VPN_DOMAIN` | no | `vpn.example.com` | Common name of the auto-generated self-signed certificate |
+| `VPN_PORT` | no | `443` | Host port for the VPN, TCP and UDP |
 
 If `RADIUS_SERVER` or `RADIUS_SECRET` is missing, `docker compose` refuses to start with an error like:
 
@@ -140,12 +192,10 @@ route = 172.16.0.0/12
 
 Any of these can be overridden per user by RADIUS (see the next sections).
 
-To use a different host port, for example when 443 is taken, change only the left side of the port mapping in `docker-compose.yml`:
+To use a different host port, for example when 443 is taken, set `VPN_PORT` in `.env` and run `docker compose up -d`:
 
-```yaml
-ports:
-  - "8443:443/tcp"
-  - "8443:443/udp"
+```sh
+VPN_PORT=8443
 ```
 
 ## Setting up the RADIUS server

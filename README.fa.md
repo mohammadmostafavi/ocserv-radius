@@ -14,6 +14,7 @@
 
 - [فایل‌ها](#files)
 - [پیش‌نیازها](#requirements)
+- [نصب با یک دستور](#one-line-install)
 - [شروع سریع](#quick-start)
 - [متغیرهای محیطی](#env)
 - [گواهی TLS](#tls)
@@ -37,6 +38,7 @@
 | `ocserv.conf` | تنظیمات ocserv (احراز هویت و accounting با RADIUS، شبکه‌ی VPN، DNS، TLS) |
 | `docker-compose.yml` | تعریف سرویس: پورت‌ها، دسترسی‌ها، متغیرهای محیطی، volume گواهی |
 | `.env.example` | نمونه برای ساختن فایل `.env` |
+| `install.sh` | نصب با یک دستور: Docker را بررسی می‌کند، تنظیمات را می‌پرسد، `.env` را می‌سازد و سرویس را اجرا می‌کند |
 
 ### چرا Fedora و نه Debian؟
 
@@ -50,8 +52,58 @@
 - یک سرور RADIUS در دسترس (FreeRADIUS، Microsoft NPS، IBSng یا هر سرور سازگار با RFC 2865)
 - پورت 443 TCP و UDP باز در فایروال هاست
 
+<a id="one-line-install"></a>
+## نصب با یک دستور
+
+روی یک سرور لینوکسی که Docker دارد:
+
+```sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/mohammadmostafavi/ocserv-radius/main/install.sh)" @ install
+```
+
+اسکریپت نصب این کارها را انجام می‌دهد:
+
+1. بررسی می‌کند Docker و پلاگین Compose نصب و در حال اجرا باشند. اگر Docker نصب نباشد، روش نصبش را نشان می‌دهد و متوقف می‌شود.
+2. این ریپوزیتوری را در `/opt/ocserv-radius` دانلود می‌کند.
+3. آدرس سرور RADIUS، shared secret، پورت‌ها، NAS-Identifier، دامنه‌ی VPN و پورت VPN را می‌پرسد.
+4. فایل `/opt/ocserv-radius/.env` را می‌سازد که فقط root می‌تواند آن را بخواند.
+5. ایمیج را می‌سازد، سرویس را اجرا می‌کند و آدرس سرور و pin گواهی را نشان می‌دهد.
+
+نمونه‌ی اجرا:
+
+```
+RADIUS server address: 10.0.0.10
+RADIUS shared secret:
+RADIUS authentication port [1812]:
+RADIUS accounting port [1813]:
+NAS-Identifier [ocserv]:
+VPN domain or public IP [vpn.example.com]: vpn.example.com
+VPN port (TCP and UDP) [443]:
+Saved /opt/ocserv-radius/.env
+...
+ocserv is running.
+
+  Server address : vpn.example.com
+  Certificate pin: pin-sha256:FppWNRV1czIYRRWT6VZA+HyraMdHKUXxGu//cwDDj50=
+  Install dir    : /opt/ocserv-radius
+```
+
+مقدارها نمی‌توانند فاصله، کوتیشن یا بک‌اسلش داشته باشند، چون radcli و `.env` آن‌ها را درست نمی‌خوانند.
+
+**به‌روزرسانی:** همان دستور را دوباره اجرا کنید. جواب‌های فعلی شما پیش‌فرض هستند، پس برای نگه داشتن هر کدام فقط Enter بزنید. تغییرات دستی در فایل‌های پروژه مثل `ocserv.conf` با دانلود جدید پاک می‌شوند، ولی `.env` و `certs/` حفظ می‌شوند.
+
+**حذف** (کانتینر، ایمیج و پوشه‌ی `/opt/ocserv-radius` همراه با `.env` و گواهی‌ها را پاک می‌کند):
+
+```sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/mohammadmostafavi/ocserv-radius/main/install.sh)" @ uninstall
+```
+
+برای نصب در مسیر دیگر، `INSTALL_DIR` را بدهید، مثلاً `sudo INSTALL_DIR=/srv/ocserv bash -c "$(curl ...)" @ install`. برای حذف هم همان `INSTALL_DIR` را بدهید.
+
 <a id="quick-start"></a>
 ## شروع سریع
+
+راه‌اندازی دستی، بدون اسکریپت نصب:
 
 ```sh
 git clone <this-repo> ocserv && cd ocserv
@@ -99,6 +151,7 @@ listening (UDP) on 0.0.0.0:443...
 | `RADIUS_RETRIES` | خیر | `3` | تعداد تلاش دوباره قبل از شکست |
 | `RADIUS_REQUIRE_MESSAGE_AUTHENTICATOR` | خیر | `yes` | فقط برای سرورهای RADIUS قدیمی که در جوابشان `Message-Authenticator` نمی‌فرستند روی `no` بگذارید |
 | `VPN_DOMAIN` | خیر | `vpn.example.com` | نام (CN) گواهی self-signedی که خودکار ساخته می‌شود |
+| `VPN_PORT` | خیر | `443` | پورت VPN روی هاست، TCP و UDP |
 
 اگر `RADIUS_SERVER` یا `RADIUS_SECRET` خالی باشد، `docker compose` اجرا نمی‌شود و خطایی مثل این می‌دهد:
 
@@ -146,12 +199,10 @@ route = 172.16.0.0/12
 
 هر کدام از این‌ها را RADIUS می‌تواند برای هر کاربر عوض کند (بخش‌های بعد).
 
-برای استفاده از پورت دیگری روی هاست، مثلاً وقتی 443 اشغال است، فقط سمت چپ port mapping را در `docker-compose.yml` عوض کنید:
+برای استفاده از پورت دیگری روی هاست، مثلاً وقتی 443 اشغال است، در `.env` مقدار `VPN_PORT` را بگذارید و `docker compose up -d` بزنید:
 
-```yaml
-ports:
-  - "8443:443/tcp"
-  - "8443:443/udp"
+```sh
+VPN_PORT=8443
 ```
 
 <a id="radius-server"></a>
