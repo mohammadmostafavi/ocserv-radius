@@ -180,8 +180,10 @@ ipv4-network = 192.168.99.0/24   # address pool for clients
 dns = 1.1.1.1                    # DNS pushed to clients
 dns = 8.8.8.8
 route = default                  # send all traffic through the VPN
-max-same-clients = 2             # simultaneous logins per user
+max-same-clients = 0             # no limit here; RADIUS enforces simultaneous logins
 ```
+
+ocserv doesn't limit simultaneous logins (`max-same-clients = 0`). Enforce the limit on the RADIUS server instead, for example with `Simultaneous-Use` in FreeRADIUS. It counts open sessions from the accounting records ocserv sends. Reconnects that reuse a session cookie, such as roaming or a short network drop, don't authenticate again, so they don't count as new logins.
 
 Split tunnel example, where only company networks go through the VPN:
 
