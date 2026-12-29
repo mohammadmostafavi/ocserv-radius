@@ -21,6 +21,10 @@ EOF
 printf '%s %s\n' "$RADIUS_SERVER" "$RADIUS_SECRET" > /etc/radcli/servers
 chmod 600 /etc/radcli/servers
 
+# Listen on the published port: ocserv tells clients to use its own udp-port
+# for DTLS, so it must match the port reachable from outside.
+sed -i -E "s/^(tcp|udp)-port = .*/\1-port = ${VPN_PORT:-443}/" /etc/ocserv/ocserv.conf
+
 # Self-signed cert if none mounted
 CERT_DIR=/etc/ocserv/certs
 if [ ! -f "$CERT_DIR/server-cert.pem" ]; then
